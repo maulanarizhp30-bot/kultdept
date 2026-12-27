@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formulir Pre-Order — KULTDEPT® Archive</title>
+  <meta
+    name="description"
+    content="Formulir resmi Pre-Order KULTDEPT®. Pilih artikel, warna, model baju (Regular, Boxy, Fit), ukuran S–XXL, dan isi data pemesanan Anda."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css?v=20261227-5" />
+</head>
+<body>
+  <div id="announcement-bar" class="announcement-bar">
+    NEW ARTICLE 01 — BORN TO ENDURE · STRICTLY LIMITED HEAVYWEIGHT BATCH · NO RESTOCK
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link" aria-label="KULTDEPT Home">
+        <img src="/assets/kultdept-wordmark.png" alt="KULTDEPT®" class="brand-wordmark" width="140" height="25" />
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/" class="nav-link">Brand</a>
+        <a href="/shop" class="nav-link">Shop</a>
+        <a href="/preorder" class="nav-link is-active">Pre-Order</a>
+        <a href="/lookbook" class="nav-link">Lookbook</a>
+        <a href="/orders" class="nav-link">Lacak Pesanan</a>
+        <a href="/account" class="nav-link">Akun</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="open-bag-btn" class="bag-trigger" type="button">
+          <span>Bag</span>
+          <span class="bag-count tabular" data-bag-count>0</span>
+        </button>
+        <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav id="mobile-nav" class="mobile-nav">
+    <a href="/" class="nav-link">Brand</a>
+    <a href="/shop" class="nav-link">Shop — Drop 01</a>
+    <a href="/preorder" class="nav-link is-active">Pre-Order</a>
+    <a href="/lookbook" class="nav-link">Lookbook</a>
+    <a href="/orders" class="nav-link">Lacak Pesanan</a>
+    <a href="/account" class="nav-link">Akun &amp; Alamat</a>
+  </nav>
+
+  <main>
+    <section class="page-hero-compact">
+      <div class="container">
+        <span class="eyebrow"><span class="eyebrow-dot"></span> Limited Archive Pre-Order</span>
+        <h1 class="section-title" style="margin-bottom: 10px;">FORMULIR PRE-ORDER.</h1>
+        <p class="section-lead">
+          Amankan slot produksi batch terbatas KULTDEPT®. Pilih artikel, warna, model baju (Regular / Boxy / Fit), dan ukuran Anda di bawah ini.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container" style="max-width: 880px;">
+        <!-- Confirmation Box (shown after submit) -->
+        <div id="po-confirmation-box" style="display: none; margin-bottom: 24px;"></div>
+
+        <!-- Step 1: Account / Auth -->
+        <div class="panel-box">
+          <div class="panel-box-title">
+            <h2>01 · Akun Pembeli</h2>
+            <span id="po-auth-badge" class="status-badge status-warn">Perlu Masuk</span>
+          </div>
+          <div id="po-auth-box"></div>
+        </div>
+
+        <!-- Step 2: Article & Variant Form -->
+        <div id="po-form-wrap">
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>02 · Pilih Artikel &amp; Varian Pre-Order</h2>
+              <span id="po-open-count" class="mono" style="font-size: 11px; color: var(--ink-muted);">MEMUAT...</span>
+            </div>
+            <div id="po-article-section"></div>
+          </div>
+
+          <!-- Step 3: Buyer & Address Details -->
+          <div id="po-buyer-panel" class="panel-box">
+            <div class="panel-box-title">
+              <h2>03 · Data Pemesan &amp; Alamat Pengiriman</h2>
+              <a href="/account" class="mono" style="font-size: 11px; color: var(--ink-muted);">Edit Alamat Tersimpan ↗</a>
+            </div>
+            <div class="field-row-2">
+              <div class="field"><label for="po-name">Nama Lengkap *</label><input id="po-name" class="input" maxlength="120" placeholder="Nama penerima" /></div>
+              <div class="field"><label for="po-phone">Nomor WhatsApp / HP *</label><input id="po-phone" class="input" maxlength="30" placeholder="08xxxxxxxxxx" /></div>
+            </div>
+            <div class="field-row-2">
+              <div class="field"><label for="po-email">Email *</label><input id="po-email" class="input" type="email" maxlength="160" placeholder="email@domain.com" /></div>
+              <div class="field">
+                <label for="po-province">Provinsi Tujuan *</label>
+                <select id="po-province" class="select"></select>
+                <div id="po-zone-info" class="mono" style="font-size: 10.5px; color: var(--ink-muted); margin-top: 5px;"></div>
+              </div>
+            </div>
+            <div class="field-row-2">
+              <div class="field"><label for="po-city">Kota / Kabupaten &amp; Kecamatan *</label><input id="po-city" class="input" maxlength="140" placeholder="cth: Bandung, Coblong" /></div>
+              <div class="field"><label for="po-postal">Kode Pos *</label><input id="po-postal" class="input" maxlength="16" placeholder="40132" /></div>
+            </div>
+            <div class="field">
+              <label for="po-address">Alamat Lengkap *</label>
+              <textarea id="po-address" class="textarea" rows="3" maxlength="500" placeholder="Nama jalan, nomor rumah, RT/RW, patokan"></textarea>
+            </div>
+            <div class="field">
+              <label for="po-note">Catatan Pre-Order (Opsional)</label>
+              <input id="po-note" class="input" maxlength="240" placeholder="cth: Titip info saat mulai produksi / permintaan khusus" />
+            </div>
+
+            <div id="po-summary-bar" class="panel-box" style="background: var(--bg-void); padding: 16px; margin-bottom: 16px;"></div>
+
+            <button id="po-submit-btn" class="btn btn-accent btn-full" type="button">Kirim Formulir Pre-Order →</button>
+          </div>
+        </div>
+
+        <!-- Customer's Own Pre-Order History -->
+        <div class="panel-box" style="margin-top: 28px;">
+          <div class="panel-box-title">
+            <h2>Riwayat Pre-Order Saya</h2>
+          </div>
+          <div id="po-history-list">
+            <p class="mono" style="font-size: 12px; color: var(--ink-muted); margin: 0;">Masuk dengan Google untuk melihat riwayat &amp; status Pre-Order Anda.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <img src="/assets/kultdept-wordmark.png" alt="KULTDEPT®" class="footer-brand-logo" />
+          <p class="footer-note">
+            KULTDEPT® — Est. 2026. Setiap rilisan dirancang dengan material heavyweight dalam kuota terbatas dan tidak pernah di-restock.
+          </p>
+        </div>
+        <div>
+          <div class="footer-heading">Navigasi</div>
+          <ul class="footer-list">
+            <li><a href="/">Brand</a></li>
+            <li><a href="/shop">Shop — Drop 01</a></li>
+            <li><a href="/preorder">Pre-Order</a></li>
+            <li><a href="/lookbook">Lookbook</a></li>
+            <li><a href="/orders">Lacak Pesanan</a></li>
+            <li><a href="/account">Akun &amp; Alamat</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-heading">Kontak</div>
+          <ul class="footer-list">
+            <li><a id="footer-ig-link" href="https://www.instagram.com/kultdept.archive" target="_blank" rel="noopener noreferrer">@kultdept.archive ↗</a></li>
+            <li><a id="footer-wa-link" href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer">WhatsApp CS ↗</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 KULTDEPT® ARCHIVE DIVISION. ALL RIGHTS RESERVED.</span>
+        <span>PRE-ORDER SYSTEM · LIMITED BATCH</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shopping Bag Drawer -->
+  <div id="bag-backdrop" class="drawer-backdrop"></div>
+  <aside id="bag-drawer" class="drawer" aria-label="Shopping Bag">
+    <div class="drawer-head">
+      <h2>Shopping Bag</h2>
+      <button id="close-bag-btn" type="button" style="font-size: 22px; color: var(--ink-secondary);" aria-label="Tutup">&times;</button>
+    </div>
+    <div id="bag-items-container" class="drawer-body"></div>
+    <div class="drawer-foot">
+      <div class="summary-row" style="margin-bottom: 14px;">
+        <span class="mono" style="font-size: 11px; letter-spacing: 0.1em;">SUBTOTAL</span>
+        <strong id="bag-subtotal" class="mono tabular" style="font-size: 16px;">Rp 0</strong>
+      </div>
+      <a href="/checkout" class="btn btn-primary btn-full">Lanjut ke Web Checkout →</a>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/dist/preorder-app.js?v=20261227-5"></script>
+</body>
+</html>

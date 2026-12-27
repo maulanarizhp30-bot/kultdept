@@ -11,8 +11,8 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/styles.css?v=20261227-3" />
-  <link rel="stylesheet" href="/admin.css?v=20261227-3" />
+  <link rel="stylesheet" href="/styles.css?v=20261227-5" />
+  <link rel="stylesheet" href="/admin.css?v=20261227-5" />
 </head>
 <body class="admin-body">
   <!-- Owner Auth Gate -->
@@ -47,6 +47,7 @@
         <button class="admin-nav-btn" data-tab="payments" type="button">03 · Pembayaran &amp; Ongkir</button>
         <button class="admin-nav-btn" data-tab="layout" type="button">04 · Brand &amp; Tata Letak</button>
         <button class="admin-nav-btn" data-tab="lookbook" type="button">05 · Lookbook &amp; Foto</button>
+        <button class="admin-nav-btn" data-tab="preorders" type="button">06 · Pre-Order</button>
       </nav>
 
       <div class="admin-sidebar-foot">
@@ -137,11 +138,24 @@
         <div id="lookbook-editor-panel" class="panel-box" style="display: none;"></div>
         <div id="admin-lookbook-list" class="admin-stack"></div>
       </section>
+
+      <!-- TAB 6: PRE-ORDER SUBMISSIONS -->
+      <section id="tab-preorders" class="admin-tab">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Pre-Order Batch</span>
+            <h1 class="admin-heading">Daftar Formulir Pre-Order</h1>
+          </div>
+          <div id="preorders-filter-pills" class="filter-pills"></div>
+        </div>
+        <div id="preorders-kpi-strip" class="admin-kpi-grid"></div>
+        <div id="admin-preorders-list" class="admin-stack"></div>
+      </section>
     </main>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/admin-app.js?v=20261227-4"></script>
+  <script type="module" src="/dist/admin-app.js?v=20261227-5"></script>
 </body>
 </html>

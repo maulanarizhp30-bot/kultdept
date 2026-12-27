@@ -205,6 +205,55 @@
   margin-bottom: 8px;
 }
 
+.quick-stock-panel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-strong);
+}
+
+.quick-stock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-void);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-choice-chip:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.admin-choice-chip.is-active {
+  border-color: var(--ink-primary);
+  background-color: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-weight: 700;
+}
+
 @media (max-width: 960px) {
   .admin-shell {
     grid-template-columns: 1fr;
