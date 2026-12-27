@@ -473,6 +473,20 @@ button {
   background-color: var(--bg-void);
 }
 
+.hero-solo {
+  padding: 56px 0 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  max-width: 920px;
+}
+
+.hero-solo-center {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -1060,11 +1074,79 @@ button {
   cursor: not-allowed;
 }
 
+.thumb-nav {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.thumb-arrow {
+  pointer-events: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs);
+  background-color: rgba(8, 8, 10, 0.82);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.thumb-arrow:hover {
+  background-color: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.thumb-counter {
+  padding: 4px 8px;
+  background-color: rgba(8, 8, 10, 0.82);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-primary);
+}
+
+.card-thumb-strip {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px 0;
+  overflow-x: auto;
+}
+
+.card-mini-thumb {
+  width: 44px;
+  height: 54px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-subtle);
+  opacity: 0.55;
+  overflow: hidden;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.card-mini-thumb.is-active,
+.card-mini-thumb:hover {
+  opacity: 1;
+  border-color: var(--ink-primary);
+}
+
+.card-mini-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .product-card-actions {
   margin-top: auto;
   padding-top: 10px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
 }
 
