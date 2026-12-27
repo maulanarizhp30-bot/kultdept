@@ -11,8 +11,8 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/styles.css?v=20261227-1" />
-  <link rel="stylesheet" href="/admin.css?v=20261227-1" />
+  <link rel="stylesheet" href="/styles.css?v=20261227-2" />
+  <link rel="stylesheet" href="/admin.css?v=20261227-2" />
 </head>
 <body class="admin-body">
   <!-- Owner Auth Gate -->
@@ -22,7 +22,7 @@
       <span class="eyebrow" style="justify-content: center;"><span class="eyebrow-dot"></span> Restricted Division</span>
       <h1 style="font-family: var(--font-display); font-size: 24px; text-transform: uppercase; margin: 0 0 10px;">KULTDEPT® Admin Control</h1>
       <p style="font-size: 13.5px; color: var(--ink-secondary); margin: 0 0 22px;">
-        Halaman ini hanya dapat diakses oleh akun pemilik brand untuk mengelola pesanan, verifikasi pembayaran, katalog produk, dan tata letak website.
+        Halaman ini hanya dapat diakses oleh akun pemilik brand untuk mengelola pesanan, verifikasi pembayaran, katalog produk, lookbook, dan tata letak website.
       </p>
       <div id="admin-gate-status" class="mono" style="font-size: 12px; color: #fca5a5; margin-bottom: 14px;"></div>
       <button id="admin-signin-btn" class="btn btn-primary btn-full" type="button">Masuk dengan Akun Google Pemilik</button>
@@ -46,6 +46,7 @@
         <button class="admin-nav-btn" data-tab="products" type="button">02 · Produk &amp; Stok</button>
         <button class="admin-nav-btn" data-tab="payments" type="button">03 · Pembayaran &amp; Ongkir</button>
         <button class="admin-nav-btn" data-tab="layout" type="button">04 · Brand &amp; Tata Letak</button>
+        <button class="admin-nav-btn" data-tab="lookbook" type="button">05 · Lookbook &amp; Foto</button>
       </nav>
 
       <div class="admin-sidebar-foot">
@@ -98,7 +99,11 @@
           </div>
           <button id="save-payments-btn" class="btn btn-primary btn-sm" type="button">Simpan Pengaturan</button>
         </div>
+        <div id="payments-save-status"></div>
         <div id="admin-payments-form"></div>
+        <div style="margin-top: 18px;">
+          <button id="save-payments-btn-bottom" class="btn btn-primary btn-full" type="button">Simpan Pengaturan Pembayaran &amp; Ongkir</button>
+        </div>
       </section>
 
       <!-- TAB 4: BRAND & LANDING LAYOUT -->
@@ -110,13 +115,33 @@
           </div>
           <button id="save-layout-btn" class="btn btn-primary btn-sm" type="button">Simpan Perubahan</button>
         </div>
+        <div id="layout-save-status"></div>
         <div id="admin-layout-form"></div>
+        <div style="margin-top: 18px;">
+          <button id="save-layout-btn-bottom" class="btn btn-primary btn-full" type="button">Simpan Perubahan Brand &amp; Tata Letak</button>
+        </div>
+      </section>
+
+      <!-- TAB 5: LOOKBOOK GALLERY CRUD -->
+      <section id="tab-lookbook" class="admin-tab">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Visual Archive</span>
+            <h1 class="admin-heading">Lookbook &amp; Foto Editorial</h1>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="seed-lookbook-btn" class="btn btn-secondary btn-sm" type="button">Muat Lookbook Bawaan</button>
+            <button id="new-lookbook-btn" class="btn btn-primary btn-sm" type="button">+ Tambah Foto Lookbook</button>
+          </div>
+        </div>
+        <div id="lookbook-editor-panel" class="panel-box" style="display: none;"></div>
+        <div id="admin-lookbook-list" class="admin-stack"></div>
       </section>
     </main>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/admin-app.js?v=20261227-1"></script>
+  <script type="module" src="/dist/admin-app.js?v=20261227-2"></script>
 </body>
 </html>

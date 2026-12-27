@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/styles.css?v=20261227-1" />
+  <link rel="stylesheet" href="/styles.css?v=20261227-2" />
 </head>
 <body>
   <header class="site-header">
@@ -24,6 +24,7 @@
         <a href="/shop" class="nav-link">Shop</a>
         <a href="/lookbook" class="nav-link">Lookbook</a>
         <a href="/orders" class="nav-link">Lacak Pesanan</a>
+        <a href="/account" class="nav-link">Akun</a>
       </nav>
       <div class="header-actions">
         <a href="/shop" class="btn btn-secondary btn-sm">← Kembali ke Shop</a>
@@ -55,6 +56,7 @@
           <div class="panel-box">
             <div class="panel-box-title">
               <h2>02 // Alamat Pengiriman</h2>
+              <a href="/account" class="mono" style="font-size: 11px; color: var(--ink-secondary);">Kelola Alamat ↗</a>
             </div>
             <form id="checkout-form" novalidate>
               <div class="field-row-2">
@@ -72,8 +74,9 @@
                 <input id="ship-email" class="input" type="email" maxlength="160" required placeholder="nama@email.com" />
               </div>
               <div class="field">
-                <label for="ship-address">Alamat Lengkap *</label>
-                <textarea id="ship-address" class="textarea" rows="3" maxlength="400" required placeholder="Nama jalan, nomor rumah/kos, RT/RW, patokan"></textarea>
+                <label for="ship-province">Provinsi Tujuan (Ongkir Menyesuaikan Otomatis) *</label>
+                <select id="ship-province" class="select" required></select>
+                <div id="ship-zone-info" class="mono" style="font-size: 11px; color: var(--ink-secondary); margin-top: 5px;"></div>
               </div>
               <div class="field-row-2">
                 <div class="field">
@@ -85,10 +88,18 @@
                   <input id="ship-postal" class="input" type="text" maxlength="12" required placeholder="40132" />
                 </div>
               </div>
-              <div class="field" style="margin-bottom: 0;">
+              <div class="field">
+                <label for="ship-address">Alamat Lengkap *</label>
+                <textarea id="ship-address" class="textarea" rows="3" maxlength="400" required placeholder="Nama jalan, nomor rumah/kos, RT/RW, patokan"></textarea>
+              </div>
+              <div class="field">
                 <label for="ship-note">Catatan Pengiriman (Opsional)</label>
                 <input id="ship-note" class="input" type="text" maxlength="200" placeholder="Contoh: Titip di satpam jika tidak ada orang" />
               </div>
+              <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-secondary); cursor: pointer;">
+                <input id="save-address-chk" type="checkbox" checked style="width: 16px; height: 16px; accent-color: var(--accent);" />
+                <span>Simpan alamat ini ke akun saya untuk checkout berikutnya</span>
+              </label>
             </form>
           </div>
 
@@ -163,6 +174,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/checkout-app.js?v=20261227-1"></script>
+  <script type="module" src="/dist/checkout-app.js?v=20261227-2"></script>
 </body>
 </html>
