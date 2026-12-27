@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KULTDEPT® — Admin Control</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css?v=20261227-1" />
+  <link rel="stylesheet" href="/admin.css?v=20261227-1" />
+</head>
+<body class="admin-body">
+  <!-- Owner Auth Gate -->
+  <section id="admin-gate" class="admin-gate">
+    <div class="admin-gate-card">
+      <img src="/assets/kultdept-wordmark.png" alt="KULTDEPT®" style="height: 28px; margin: 0 auto 18px;" />
+      <span class="eyebrow" style="justify-content: center;"><span class="eyebrow-dot"></span> Restricted Division</span>
+      <h1 style="font-family: var(--font-display); font-size: 24px; text-transform: uppercase; margin: 0 0 10px;">KULTDEPT® Admin Control</h1>
+      <p style="font-size: 13.5px; color: var(--ink-secondary); margin: 0 0 22px;">
+        Halaman ini hanya dapat diakses oleh akun pemilik brand untuk mengelola pesanan, verifikasi pembayaran, katalog produk, dan tata letak website.
+      </p>
+      <div id="admin-gate-status" class="mono" style="font-size: 12px; color: #fca5a5; margin-bottom: 14px;"></div>
+      <button id="admin-signin-btn" class="btn btn-primary btn-full" type="button">Masuk dengan Akun Google Pemilik</button>
+      <a id="admin-standalone-link" href="/admin" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-full btn-sm" style="margin-top: 10px; display: none;">
+        Buka di Tab Browser Baru untuk Login
+      </a>
+      <a href="/" class="mono" style="display: inline-block; margin-top: 18px; font-size: 11.5px; color: var(--ink-muted);">← Kembali ke Website</a>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Shell -->
+  <div id="admin-shell" class="admin-shell" style="display: none;">
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        <img src="/assets/kultdept-wordmark.png" alt="KULTDEPT®" style="height: 20px;" />
+        <span class="mono" style="font-size: 10px; color: var(--ink-muted); letter-spacing: 0.14em;">ADMIN DIVISION</span>
+      </div>
+
+      <nav class="admin-nav">
+        <button class="admin-nav-btn is-active" data-tab="orders" type="button">01 · Pesanan &amp; Bayar</button>
+        <button class="admin-nav-btn" data-tab="products" type="button">02 · Produk &amp; Stok</button>
+        <button class="admin-nav-btn" data-tab="payments" type="button">03 · Pembayaran &amp; Ongkir</button>
+        <button class="admin-nav-btn" data-tab="layout" type="button">04 · Brand &amp; Tata Letak</button>
+      </nav>
+
+      <div class="admin-sidebar-foot">
+        <div id="admin-user-email" class="mono" style="font-size: 11px; color: var(--ink-secondary); word-break: break-all; margin-bottom: 10px;"></div>
+        <div style="display: flex; gap: 8px;">
+          <a href="/" target="_blank" class="btn btn-secondary btn-sm" style="flex: 1;">Lihat Web ↗</a>
+          <button id="admin-signout-btn" class="btn btn-danger btn-sm" type="button">Keluar</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <!-- TAB 1: ORDERS & PAYMENT VERIFICATION -->
+      <section id="tab-orders" class="admin-tab is-active">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Live Orders</span>
+            <h1 class="admin-heading">Pesanan &amp; Verifikasi Pembayaran</h1>
+          </div>
+          <div id="orders-filter-pills" class="filter-pills"></div>
+        </div>
+
+        <div id="orders-kpi-strip" class="admin-kpi-grid"></div>
+        <div id="admin-orders-list" class="admin-stack"></div>
+      </section>
+
+      <!-- TAB 2: PRODUCTS CRUD -->
+      <section id="tab-products" class="admin-tab">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Oversized Tee Catalog</span>
+            <h1 class="admin-heading">Produk &amp; Stok per Ukuran</h1>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="seed-products-btn" class="btn btn-secondary btn-sm" type="button">Muat Katalog Bawaan</button>
+            <button id="new-product-btn" class="btn btn-primary btn-sm" type="button">+ Tambah Artikel Baru</button>
+          </div>
+        </div>
+
+        <div id="product-editor-panel" class="panel-box" style="display: none;"></div>
+        <div id="admin-products-list" class="admin-stack"></div>
+      </section>
+
+      <!-- TAB 3: PAYMENTS, SHIPPING & PROMOS -->
+      <section id="tab-payments" class="admin-tab">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Store Checkout Config</span>
+            <h1 class="admin-heading">Pembayaran, Ongkir &amp; Kode Promo</h1>
+          </div>
+          <button id="save-payments-btn" class="btn btn-primary btn-sm" type="button">Simpan Pengaturan</button>
+        </div>
+        <div id="admin-payments-form"></div>
+      </section>
+
+      <!-- TAB 4: BRAND & LANDING LAYOUT -->
+      <section id="tab-layout" class="admin-tab">
+        <div class="admin-topbar">
+          <div>
+            <span class="eyebrow"><span class="eyebrow-dot"></span> Editorial Identity</span>
+            <h1 class="admin-heading">Brand, Konten &amp; Tata Letak</h1>
+          </div>
+          <button id="save-layout-btn" class="btn btn-primary btn-sm" type="button">Simpan Perubahan</button>
+        </div>
+        <div id="admin-layout-form"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/dist/admin-app.js?v=20261227-1"></script>
+</body>
+</html>

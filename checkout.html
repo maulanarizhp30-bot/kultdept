@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout &amp; Pembayaran — KULTDEPT®</title>
+  <meta name="description" content="Checkout langsung di web KULTDEPT® dengan pilihan kurir dan pembayaran QRIS, Transfer Bank (BCA, Mandiri, BNI, BRI), E-Wallet, serta COD." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css?v=20261227-1" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link" aria-label="KULTDEPT Home">
+        <img src="/assets/kultdept-wordmark.png" alt="KULTDEPT®" class="brand-wordmark" width="140" height="25" />
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/" class="nav-link">Brand</a>
+        <a href="/shop" class="nav-link">Shop</a>
+        <a href="/lookbook" class="nav-link">Lookbook</a>
+        <a href="/orders" class="nav-link">Lacak Pesanan</a>
+      </nav>
+      <div class="header-actions">
+        <a href="/shop" class="btn btn-secondary btn-sm">← Kembali ke Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="section" style="padding-top: 44px;">
+    <div class="container">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Secure Web Checkout</span>
+      <h1 class="section-title" style="margin-bottom: 28px;">CHECKOUT &amp; PEMBAYARAN.</h1>
+
+      <!-- Active Invoice View (shown after creating order or via ?order=ID) -->
+      <div id="invoice-view" style="display: none;"></div>
+
+      <!-- Checkout Form View -->
+      <div id="checkout-view" class="checkout-layout">
+        <div>
+          <!-- Step 1: Customer Account -->
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>01 // Akun Pembeli</h2>
+              <span id="auth-status-badge" class="status-badge status-warn">Belum Masuk</span>
+            </div>
+            <div id="checkout-auth-box"></div>
+          </div>
+
+          <!-- Step 2: Shipping Address -->
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>02 // Alamat Pengiriman</h2>
+            </div>
+            <form id="checkout-form" novalidate>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="ship-name">Nama Penerima *</label>
+                  <input id="ship-name" class="input" type="text" maxlength="100" required placeholder="Nama lengkap penerima" />
+                </div>
+                <div class="field">
+                  <label for="ship-phone">Nomor WhatsApp / HP *</label>
+                  <input id="ship-phone" class="input" type="tel" maxlength="24" required placeholder="0812xxxxxxxx" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="ship-email">Email Invoice *</label>
+                <input id="ship-email" class="input" type="email" maxlength="160" required placeholder="nama@email.com" />
+              </div>
+              <div class="field">
+                <label for="ship-address">Alamat Lengkap *</label>
+                <textarea id="ship-address" class="textarea" rows="3" maxlength="400" required placeholder="Nama jalan, nomor rumah/kos, RT/RW, patokan"></textarea>
+              </div>
+              <div class="field-row-2">
+                <div class="field">
+                  <label for="ship-city">Kota / Kabupaten &amp; Kecamatan *</label>
+                  <input id="ship-city" class="input" type="text" maxlength="120" required placeholder="Contoh: Bandung, Coblong" />
+                </div>
+                <div class="field">
+                  <label for="ship-postal">Kode Pos *</label>
+                  <input id="ship-postal" class="input" type="text" maxlength="12" required placeholder="40132" />
+                </div>
+              </div>
+              <div class="field" style="margin-bottom: 0;">
+                <label for="ship-note">Catatan Pengiriman (Opsional)</label>
+                <input id="ship-note" class="input" type="text" maxlength="200" placeholder="Contoh: Titip di satpam jika tidak ada orang" />
+              </div>
+            </form>
+          </div>
+
+          <!-- Step 3: Courier / Shipping Method -->
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>03 // Ekspedisi Pengiriman</h2>
+              <span id="free-ship-note" class="mono" style="font-size: 11px; color: var(--ink-secondary);"></span>
+            </div>
+            <div id="shipping-options-list" class="option-list"></div>
+          </div>
+
+          <!-- Step 4: Payment Method -->
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>04 // Metode Pembayaran</h2>
+              <span class="mono" style="font-size: 11px; color: var(--ink-muted);">QRIS · BANK · E-WALLET · COD</span>
+            </div>
+            <div id="payment-tabs" class="payment-tabs"></div>
+            <div id="payment-channel-list" class="option-list"></div>
+          </div>
+        </div>
+
+        <!-- Sticky Order Summary -->
+        <aside class="summary-sticky">
+          <div class="panel-box">
+            <div class="panel-box-title">
+              <h2>Ringkasan Pesanan</h2>
+              <a href="/shop" class="mono" style="font-size: 11px; color: var(--ink-secondary);">Ubah Item</a>
+            </div>
+
+            <div id="summary-items"></div>
+
+            <div class="promo-row">
+              <input id="promo-input" class="input" type="text" maxlength="32" placeholder="Kode promo (cth: KULT10)" style="text-transform: uppercase;" />
+              <button id="apply-promo-btn" class="btn btn-secondary btn-sm" type="button">Pakai</button>
+            </div>
+            <div id="promo-feedback" class="mono" style="font-size: 11.5px; color: var(--ink-secondary); margin-bottom: 14px;"></div>
+
+            <div class="summary-line">
+              <span>Subtotal Produk</span>
+              <span id="sum-subtotal" class="mono tabular">Rp 0</span>
+            </div>
+            <div class="summary-line">
+              <span>Ongkos Kirim</span>
+              <span id="sum-shipping" class="mono tabular">Rp 0</span>
+            </div>
+            <div id="sum-discount-row" class="summary-line" style="display: none; color: #86efac;">
+              <span>Diskon Promo</span>
+              <span id="sum-discount" class="mono tabular">-Rp 0</span>
+            </div>
+            <div id="sum-unique-row" class="summary-line">
+              <span>Kode Unik Verifikasi</span>
+              <span id="sum-unique" class="mono tabular">+Rp 0</span>
+            </div>
+            <div class="summary-line is-total">
+              <span>Total Bayar</span>
+              <span id="sum-total" class="mono tabular">Rp 0</span>
+            </div>
+
+            <button id="place-order-btn" class="btn btn-primary btn-full" type="button" style="margin-top: 20px;">
+              Buat Pesanan &amp; Lanjut Bayar →
+            </button>
+            <p class="mono" style="font-size: 11px; color: var(--ink-muted); margin: 12px 0 0; text-align: center;">
+              Nomor invoice &amp; instruksi pembayaran langsung muncul setelah pesanan dibuat.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/dist/checkout-app.js?v=20261227-1"></script>
+</body>
+</html>
