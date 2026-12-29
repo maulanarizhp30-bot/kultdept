@@ -4,6 +4,9 @@ const FIREBASE_WEB_API_KEY = 'AIzaSyARBHVZh982Zi8jiScx8yEx68WpL1eYtz8';
 const ADMIN_EMAILS = ['maulanarizhp01@gmail.com', 'arilarrizqi1@gmail.com'];
 const DEFAULT_FROM = 'KULTDEPT® Archive <order@kultdept.store>';
 const REPLY_TO_EMAIL = 'maulanarizhp01@gmail.com';
+const SITE_ORIGIN = 'https://kultdept.store';
+const LOGO_WORDMARK_URL = `${SITE_ORIGIN}/assets/kultdept-wordmark.png`;
+const FALLBACK_PRODUCT_IMG = `${SITE_ORIGIN}/assets/article-01-duo-dark.jpg`;
 
 const ORDER_STATUS_LABEL = {
   pending_payment: 'Menunggu Pembayaran',
@@ -46,7 +49,7 @@ function escapeHtml(value) {
 
 function formatIDR(amount) {
   const num = Number(amount) || 0;
-  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+  return 'Rp\u00A0' + Math.round(num).toLocaleString('id-ID');
 }
 
 function cleanWaNumber(phone) {
@@ -58,6 +61,21 @@ function cleanWaNumber(phone) {
 function isValidEmailAddress(email) {
   const s = String(email || '').trim();
   return s.length >= 5 && s.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+}
+
+function getEmailProductImageUrl(productId, rawImage = '') {
+  const pid = String(productId || '').trim();
+  if (/^[a-zA-Z0-9_-]{1,100}$/.test(pid)) {
+    return `${SITE_ORIGIN}/api/product-image/${encodeURIComponent(pid)}`;
+  }
+  const img = String(rawImage || '').trim();
+  if (img.startsWith('/assets/') && !img.includes('..')) {
+    return `${SITE_ORIGIN}${img}`;
+  }
+  if (img.startsWith('https://')) {
+    return img;
+  }
+  return FALLBACK_PRODUCT_IMG;
 }
 
 function decodeFsValue(val) {
@@ -118,54 +136,254 @@ async function fetchAuthorizedDoc(collection, docId, idToken) {
   return decodeFsDocument(raw);
 }
 
+async function handleProductImage(productId) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(productId)) {
+    return Response.redirect(FALLBACK_PRODUCT_IMG, 302);
+  }
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/products/${encodeURIComponent(productId)}`;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      return Response.redirect(FALLBACK_PRODUCT_IMG, 302);
+    }
+    const raw = await resp.json();
+    const doc = decodeFsDocument(raw);
+    const img = String(doc.image || '').trim();
+
+    if (img.startsWith('/assets/') && !img.includes('..')) {
+      return Response.redirect(`${SITE_ORIGIN}${img}`, 302);
+    }
+    if (img.startsWith('https://')) {
+      return Response.redirect(img, 302);
+    }
+    const match = img.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+    if (match) {
+      const ext = match[1].toLowerCase();
+      const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+      const bin = atob(match[2]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Cache-Control': 'public, max-age=3600',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+  } catch {
+    // Fall through to default editorial asset
+  }
+  return Response.redirect(FALLBACK_PRODUCT_IMG, 302);
+}
+
+/**
+ * Wraps text-only HTML so Gmail iOS/Android Dark Mode keeps crisp white text
+ * on pitch-black linear-gradient backgrounds. Never wrap <img> inside this helper!
+ */
+function darkText(innerHtml) {
+  return `<div class="gmail-blend-screen"><div class="gmail-blend-difference">${innerHtml}</div></div>`;
+}
+
+function formatInvoiceDate(ts) {
+  const d = ts ? new Date(ts) : new Date();
+  if (Number.isNaN(d.getTime())) return '2026';
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mon = months[d.getUTCMonth()];
+  const yyyy = d.getUTCFullYear();
+  return `${dd} ${mon} ${yyyy}`;
+}
+
 function wrapEmailLayout(badgeText, title, bodyHtml, opts = {}) {
   const rawCta = String(opts.ctaUrl || 'https://kultdept.store/admin');
   const ctaUrl = rawCta.startsWith('https://') ? rawCta : 'https://kultdept.store/admin';
   const ctaLabel = opts.ctaLabel || 'Buka Panel Admin KULTDEPT® →';
   const footerText =
     opts.footerText ||
-    'Notifikasi otomatis dari kultdept.store · Dikirim ke admin resmi KULTDEPT®.';
+    'Dokumen invoice digital resmi dari kultdept.store · KULTDEPT® Archive Division.';
+  const docCode = opts.docCode ? String(opts.docCode) : '';
+  const docDate = opts.docDate ? String(opts.docDate) : formatInvoiceDate();
+  const docStatus = opts.docStatus ? String(opts.docStatus) : '';
+  const docPay = opts.docPay ? String(opts.docPay) : '';
 
-  return `
-<!DOCTYPE html>
-<html>
-<body style="margin:0;padding:24px;background:#08080a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f4f3ef;">
-  <div style="max-width:600px;margin:0 auto;background:#111114;border:1px solid #27272a;padding:28px;">
-    <div style="font-family:monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c81e1e;margin-bottom:8px;">
-      ● ${escapeHtml(badgeText)}
-    </div>
-    <h1 style="margin:0 0 18px;font-size:22px;line-height:1.25;letter-spacing:0.5px;color:#f4f3ef;text-transform:uppercase;">
-      ${escapeHtml(title)}
-    </h1>
-    ${bodyHtml}
-    <div style="margin-top:24px;padding-top:18px;border-top:1px solid #27272a;">
-      <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#f4f3ef;color:#08080a;text-decoration:none;font-weight:700;font-size:13px;padding:12px 20px;letter-spacing:1px;text-transform:uppercase;">
-        ${escapeHtml(ctaLabel)}
-      </a>
-    </div>
-    <p style="margin:18px 0 0;font-family:monospace;font-size:11px;color:#71717a;">
-      ${escapeHtml(footerText)}
-    </p>
-  </div>
+  const metaGridHtml = docCode
+    ? `
+          <!-- INTERNATIONAL STREETWEAR ARCHIVE METADATA BAR -->
+          <tr>
+            <td style="padding:0 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #26262a;border-bottom:1px solid #26262a;">
+                <tr>
+                  <td width="50%" valign="top" style="padding:12px 12px 12px 0;border-right:1px solid #222226;border-bottom:1px solid #222226;">
+                    ${darkText(`
+                      <div style="font-family:monospace;font-size:9.5px;letter-spacing:1.6px;color:#71717a;text-transform:uppercase;margin-bottom:3px;">INVOICE / REF NO.</div>
+                      <div style="font-family:monospace;font-size:13px;font-weight:700;color:#ffffff;letter-spacing:0.6px;">${escapeHtml(docCode)}</div>
+                    `)}
+                  </td>
+                  <td width="50%" valign="top" style="padding:12px 0 12px 14px;border-bottom:1px solid #222226;">
+                    ${darkText(`
+                      <div style="font-family:monospace;font-size:9.5px;letter-spacing:1.6px;color:#71717a;text-transform:uppercase;margin-bottom:3px;">ISSUE DATE</div>
+                      <div style="font-family:monospace;font-size:13px;font-weight:700;color:#ffffff;letter-spacing:0.6px;">${escapeHtml(docDate)}</div>
+                    `)}
+                  </td>
+                </tr>
+                <tr>
+                  <td width="50%" valign="top" style="padding:12px 12px 12px 0;border-right:1px solid #222226;">
+                    ${darkText(`
+                      <div style="font-family:monospace;font-size:9.5px;letter-spacing:1.6px;color:#71717a;text-transform:uppercase;margin-bottom:3px;">ORDER STATUS</div>
+                      <div style="font-family:monospace;font-size:11.5px;font-weight:700;color:#93c5fd;text-transform:uppercase;">${escapeHtml(docStatus || 'RECORDED')}</div>
+                    `)}
+                  </td>
+                  <td width="50%" valign="top" style="padding:12px 0 12px 14px;">
+                    ${darkText(`
+                      <div style="font-family:monospace;font-size:9.5px;letter-spacing:1.6px;color:#71717a;text-transform:uppercase;margin-bottom:3px;">PAYMENT TERMS</div>
+                      <div style="font-family:monospace;font-size:11.5px;font-weight:700;color:#ffffff;text-transform:uppercase;">${escapeHtml(docPay || 'STANDARD')}</div>
+                    `)}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="id" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark only" />
+  <meta name="supported-color-schemes" content="dark only" />
+  <style>
+    :root { color-scheme: dark only; supported-color-schemes: dark only; }
+    body, .body { margin: 0 !important; padding: 0 !important; background-color: #000000 !important; }
+    u + .body .gmail-blend-screen { background: #000000; mix-blend-mode: screen; }
+    u + .body .gmail-blend-difference { background: #000000; mix-blend-mode: difference; }
+  </style>
+</head>
+<body class="body" style="margin:0;padding:0;background-color:#000000;background-image:linear-gradient(#000000,#000000);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#000000;background-image:linear-gradient(#000000,#000000);padding:20px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#09090b;background-image:linear-gradient(#09090b,#09090b);border:1px solid #26262a;">
+          <!-- TOP CRIMSON ACCENT BAR -->
+          <tr>
+            <td style="height:3px;line-height:3px;font-size:0;background-color:#c81e1e;background-image:linear-gradient(#c81e1e,#c81e1e);">&nbsp;</td>
+          </tr>
+
+          <!-- HEADER: KULTDEPT LOGO TOP-LEFT + OFFICIAL RECEIPT STAMP -->
+          <tr>
+            <td style="padding:22px 24px 18px;border-bottom:1px solid #222226;background-color:#050507;background-image:linear-gradient(#050507,#050507);">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle" style="padding:0;">
+                    <a href="https://kultdept.store" style="text-decoration:none;display:inline-block;">
+                      <img src="${LOGO_WORDMARK_URL}" alt="KULTDEPT®" width="142" style="display:block;width:142px;max-width:142px;height:auto;border:0;" />
+                    </a>
+                  </td>
+                  <td align="right" valign="middle" style="padding:0;">
+                    ${darkText(`
+                      <div style="font-family:monospace;font-size:9.5px;letter-spacing:2px;color:#ffffff;font-weight:700;text-transform:uppercase;white-space:nowrap;">OFFICIAL INVOICE</div>
+                      <div style="font-family:monospace;font-size:9px;letter-spacing:1.4px;color:#71717a;text-transform:uppercase;white-space:nowrap;margin-top:2px;">EST. 2026 // ID-ARCHIVE</div>
+                    `)}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- TITLE BLOCK -->
+          <tr>
+            <td style="padding:22px 24px 16px;">
+              ${darkText(`
+                <div style="font-family:monospace;font-size:10px;letter-spacing:2.2px;text-transform:uppercase;color:#ef4444;margin-bottom:8px;">
+                  ■ ${escapeHtml(badgeText)}
+                </div>
+                <h1 style="margin:0;font-size:21px;line-height:1.22;letter-spacing:0.8px;color:#ffffff;text-transform:uppercase;font-weight:700;">
+                  ${escapeHtml(title)}
+                </h1>
+              `)}
+            </td>
+          </tr>
+
+          ${metaGridHtml}
+
+          <!-- MAIN CONTENT -->
+          <tr>
+            <td style="padding:18px 24px 24px;">
+              ${bodyHtml}
+
+              <!-- CTA BUTTON -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;">
+                <tr>
+                  <td align="left" style="padding:0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" style="background-color:#c81e1e;background-image:linear-gradient(#c81e1e,#c81e1e);border:1px solid #ef4444;">
+                          <a href="${escapeHtml(ctaUrl)}" style="display:block;padding:14px 20px;text-decoration:none;text-align:center;">
+                            ${darkText(`<span style="font-family:monospace;font-weight:700;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#ffffff;">${escapeHtml(ctaLabel)}</span>`)}
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- ARCHIVE SERIAL FOOTER -->
+              <div style="margin-top:24px;padding-top:16px;border-top:1px dashed #2e2e34;">
+                ${darkText(`
+                  <p style="margin:0 0 8px;font-family:monospace;font-size:10.5px;line-height:1.6;color:#9ca3af;">
+                    ${escapeHtml(footerText)}
+                  </p>
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td align="left" style="font-family:monospace;font-size:9.5px;letter-spacing:1.3px;color:#71717a;text-transform:uppercase;">
+                        KULTDEPT® ARCHIVE DIVISION · LAMONGAN, ID
+                      </td>
+                      <td align="right" style="font-family:monospace;font-size:9.5px;letter-spacing:1.3px;color:#71717a;text-transform:uppercase;white-space:nowrap;">
+                        LIMITED BATCH · NO RESTOCK
+                      </td>
+                    </tr>
+                  </table>
+                `)}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`.trim();
 }
 
-function renderOrderItemsTable(order) {
+function renderOrderItemsVisualTable(order) {
   const items = Array.isArray(order.items) ? order.items : [];
   const itemsRowsHtml = items
-    .map((i) => {
+    .map((i, idx) => {
       const specs = [`Size ${i.size || '-'}`];
       if (i.fitModel) specs.push(i.fitModel);
       if (i.color) specs.push(i.color);
+      const imgUrl = getEmailProductImageUrl(i.productId, i.image);
+      const lineTotal = formatIDR((Number(i.price) || 0) * (Number(i.qty) || 1));
+      const borderTop = idx === 0 ? '' : 'border-top:1px solid #222226;';
       return `
         <tr>
-          <td style="padding:8px 0;border-bottom:1px solid #27272a;color:#f4f3ef;font-size:13px;">
-            <strong>${escapeHtml(i.name)}</strong><br/>
-            <span style="font-family:monospace;font-size:11px;color:#a1a1aa;">${escapeHtml(specs.join(' · '))} × ${Number(i.qty) || 1}</span>
+          <td width="76" valign="top" style="padding:12px 12px 12px 0;${borderTop}">
+            <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(i.name)}" width="68" height="88" style="display:block;width:68px;height:88px;object-fit:cover;border:1px solid #2e2e34;background-color:#050507;" />
           </td>
-          <td style="padding:8px 0;border-bottom:1px solid #27272a;text-align:right;font-family:monospace;font-size:13px;color:#f4f3ef;">
-            ${formatIDR((Number(i.price) || 0) * (Number(i.qty) || 1))}
+          <td valign="top" style="padding:12px 8px 12px 0;${borderTop}">
+            ${darkText(`
+              <div style="font-size:13.5px;line-height:1.35;color:#ffffff;font-weight:700;text-transform:uppercase;margin-bottom:4px;">${escapeHtml(i.name)}</div>
+              <div style="font-family:monospace;font-size:11px;line-height:1.5;color:#b4b4bc;">${escapeHtml(specs.join(' · '))}</div>
+              <div style="font-family:monospace;font-size:11px;color:#9ca3af;margin-top:3px;">Qty: ${Number(i.qty) || 1} pcs</div>
+            `)}
+          </td>
+          <td valign="top" align="right" style="padding:12px 0;white-space:nowrap;${borderTop}">
+            ${darkText(`<span style="font-family:monospace;font-size:13px;font-weight:700;color:#ffffff;white-space:nowrap;">${lineTotal}</span>`)}
           </td>
         </tr>`;
     })
@@ -185,13 +403,17 @@ function buildOrderEmail(order, isProof) {
   const code = order.orderCode || '-';
   const totalStr = formatIDR(order.total);
   const waNum = cleanWaNumber(order.shippingPhone);
-  const { itemsRowsHtml, itemsPlain } = renderOrderItemsTable(order);
+  const { itemsRowsHtml, itemsPlain } = renderOrderItemsVisualTable(order);
 
   const proofHtml = isProof
-    ? `<div style="background:#172554;border:1px solid #3b82f6;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#dbeafe;">
-         <strong>BUKTI PEMBAYARAN SUDAH DIUPLOAD</strong><br/>
-         Pengirim: ${escapeHtml(order.paymentSenderName || '-')}${order.paymentNote ? `<br/>Catatan: ${escapeHtml(order.paymentNote)}` : ''}<br/>
-         Silakan buka Panel Admin untuk cek foto bukti transfer &amp; verifikasi pesanan.
+    ? `<div style="background-color:#111827;background-image:linear-gradient(#111827,#111827);border:1px solid #3b82f6;padding:12px 14px;margin-bottom:16px;">
+         ${darkText(`
+           <div style="font-family:monospace;font-size:11px;letter-spacing:1.2px;color:#93c5fd;font-weight:700;margin-bottom:4px;">BUKTI PEMBAYARAN SUDAH DIUPLOAD</div>
+           <div style="font-size:13px;line-height:1.5;color:#ffffff;">
+             Pengirim: <strong>${escapeHtml(order.paymentSenderName || '-')}</strong>${order.paymentNote ? `<br/>Catatan: ${escapeHtml(order.paymentNote)}` : ''}<br/>
+             Buka Panel Admin untuk cek foto bukti transfer &amp; verifikasi pesanan.
+           </div>
+         `)}
        </div>`
     : '';
 
@@ -201,25 +423,34 @@ function buildOrderEmail(order, isProof) {
 
   const bodyHtml = `
     ${proofHtml}
-    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:13px;color:#d4d4d8;">
-      <tr><td style="padding:4px 0;color:#a1a1aa;">Kode Order</td><td style="padding:4px 0;text-align:right;font-family:monospace;color:#f4f3ef;"><strong>${escapeHtml(code)}</strong></td></tr>
-      <tr><td style="padding:4px 0;color:#a1a1aa;">Pembayaran</td><td style="padding:4px 0;text-align:right;font-family:monospace;color:#f4f3ef;">${escapeHtml(String(order.paymentMethod || '').toUpperCase())} (${escapeHtml(order.paymentChannel || '-')})</td></tr>
-      <tr><td style="padding:4px 0;color:#a1a1aa;">Kurir</td><td style="padding:4px 0;text-align:right;color:#f4f3ef;">${escapeHtml(order.courierName || '-')} (${formatIDR(order.shippingCost)})</td></tr>
-      ${Number(order.discount) > 0 ? `<tr><td style="padding:4px 0;color:#a1a1aa;">Promo (${escapeHtml(order.promoCode || '')})</td><td style="padding:4px 0;text-align:right;color:#86efac;">-${formatIDR(order.discount)}</td></tr>` : ''}
-      <tr><td style="padding:6px 0;color:#f4f3ef;font-weight:700;">TOTAL TAGIHAN</td><td style="padding:6px 0;text-align:right;font-family:monospace;font-size:16px;color:#f4f3ef;font-weight:700;">${totalStr}</td></tr>
-    </table>
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;margin-bottom:16px;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">ITEM PESANAN</div>
-      <table style="width:100%;border-collapse:collapse;">${itemsRowsHtml}</table>
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`<div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:4px;">ARTIKEL DIPESAN</div>`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${itemsRowsHtml}</table>
     </div>
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;font-size:13px;color:#d4d4d8;line-height:1.5;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">DATA PEMBELI &amp; ALAMAT</div>
-      <strong style="color:#f4f3ef;">${escapeHtml(order.shippingName)}</strong><br/>
-      WA/HP: ${waNum ? `<a href="https://wa.me/${waNum}" style="color:#93c5fd;">${escapeHtml(order.shippingPhone)}</a>` : escapeHtml(order.shippingPhone)} · ${escapeHtml(order.shippingEmail)}<br/>
-      ${escapeHtml(order.shippingAddress)}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingProvince)} ${escapeHtml(order.shippingPostal)}
-      ${order.shippingNote ? `<br/>Catatan: ${escapeHtml(order.shippingNote)}` : ''}
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;color:#d4d4d8;">
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kode Order</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;"><strong>${escapeHtml(code)}</strong></td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Metode Bayar</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${escapeHtml(String(order.paymentMethod || '').toUpperCase())} (${escapeHtml(order.paymentChannel || '-')})</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kurir (${escapeHtml(order.courierName || '-')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${Number(order.shippingCost) === 0 ? 'GRATIS' : formatIDR(order.shippingCost)}</td></tr>
+          ${Number(order.discount) > 0 ? `<tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Promo (${escapeHtml(order.promoCode || '')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#86efac;white-space:nowrap;">-${formatIDR(order.discount)}</td></tr>` : ''}
+          <tr><td style="padding:10px 8px 2px 0;border-top:1px solid #26262a;color:#ffffff;font-weight:700;">TOTAL TAGIHAN</td><td align="right" style="padding:10px 0 2px;border-top:1px solid #26262a;font-family:monospace;font-size:17px;color:#ffffff;font-weight:700;white-space:nowrap;">${totalStr}</td></tr>
+        </table>
+      `)}
+    </div>
+
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;">
+      ${darkText(`
+        <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:6px;">DATA PEMBELI &amp; ALAMAT</div>
+        <div style="font-size:13px;line-height:1.55;color:#e4e4e7;">
+          <strong style="color:#ffffff;">${escapeHtml(order.shippingName)}</strong><br/>
+          WA/HP: ${waNum ? `<a href="https://wa.me/${waNum}" style="color:#93c5fd;text-decoration:underline;">${escapeHtml(order.shippingPhone)}</a>` : escapeHtml(order.shippingPhone)} · ${escapeHtml(order.shippingEmail)}<br/>
+          ${escapeHtml(order.shippingAddress)}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingProvince)} ${escapeHtml(order.shippingPostal)}
+          ${order.shippingNote ? `<br/>Catatan: ${escapeHtml(order.shippingNote)}` : ''}
+        </div>
+      `)}
     </div>`;
 
   const htmlBody = wrapEmailLayout(
@@ -252,16 +483,16 @@ function buildBuyerOrderInvoiceEmail(order, orderId, isUpdate = false) {
   const code = order.orderCode || '-';
   const totalStr = formatIDR(order.total);
   const statusText = ORDER_STATUS_LABEL[order.status] || 'Diproses';
-  const { itemsRowsHtml, itemsPlain } = renderOrderItemsTable(order);
+  const { itemsRowsHtml, itemsPlain } = renderOrderItemsVisualTable(order);
   const hasResi = Boolean(String(order.trackingNumber || '').trim());
 
   let subject = `[KULTDEPT® INVOICE] ${code} — ${totalStr}`;
-  let badge = 'Official Invoice · KULTDEPT®';
+  let badge = 'Official Invoice';
   let heading = `Invoice Pesanan — ${code}`;
   if (isUpdate && hasResi) {
     subject = `[KULTDEPT® RESI DIKIRIM] ${code} — ${order.courierName || 'Kurir'}`;
     badge = 'Pengiriman Pesanan';
-    heading = `Paket Anda Sedang Dikirim — ${code}`;
+    heading = `Paket Dikirim — ${code}`;
   } else if (isUpdate && order.status === 'processing') {
     subject = `[KULTDEPT® LUNAS] Pembayaran ${code} Terverifikasi`;
     badge = 'Pembayaran Lunas';
@@ -273,43 +504,55 @@ function buildBuyerOrderInvoiceEmail(order, orderId, isUpdate = false) {
   }
 
   const resiHtml = hasResi
-    ? `<div style="background:#052e16;border:1px solid #22c55e;padding:14px;margin-bottom:16px;font-size:13px;color:#dcfce7;">
-         <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#86efac;margin-bottom:4px;">NOMOR RESI PENGIRIMAN (${escapeHtml(order.courierName || 'Kurir')})</div>
-         <strong style="font-family:monospace;font-size:18px;color:#ffffff;letter-spacing:1px;">${escapeHtml(order.trackingNumber)}</strong>
+    ? `<div style="background-color:#052e16;background-image:linear-gradient(#052e16,#052e16);border:1px solid #22c55e;padding:14px 16px;margin-bottom:14px;">
+         ${darkText(`
+           <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#86efac;margin-bottom:4px;">NOMOR RESI PENGIRIMAN (${escapeHtml(order.courierName || 'Kurir')})</div>
+           <div style="font-family:monospace;font-size:18px;font-weight:700;color:#ffffff;letter-spacing:1px;">${escapeHtml(order.trackingNumber)}</div>
+         `)}
        </div>`
     : '';
 
   const bodyHtml = `
-    <p style="font-size:14px;color:#d4d4d8;line-height:1.6;margin:0 0 16px;">
-      Halo <strong style="color:#f4f3ef;">${escapeHtml(order.shippingName || 'Customer')}</strong>,<br/>
-      Terima kasih telah memesan di <strong>KULTDEPT®</strong>. Berikut adalah ringkasan invoice resmi pesanan Anda:
-    </p>
+    ${darkText(`
+      <p style="font-size:13.5px;color:#d4d4d8;line-height:1.6;margin:0 0 16px;">
+        Halo <strong style="color:#ffffff;">${escapeHtml(order.shippingName || 'Customer')}</strong>,<br/>
+        Terima kasih telah memesan di <strong style="color:#ffffff;">KULTDEPT®</strong>. Berikut adalah ringkasan invoice resmi pesanan Anda:
+      </p>
+    `)}
 
     ${resiHtml}
 
-    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:13px;color:#d4d4d8;">
-      <tr><td style="padding:5px 0;color:#a1a1aa;">Nomor Invoice</td><td style="padding:5px 0;text-align:right;font-family:monospace;color:#f4f3ef;"><strong>${escapeHtml(code)}</strong></td></tr>
-      <tr><td style="padding:5px 0;color:#a1a1aa;">Status Pesanan</td><td style="padding:5px 0;text-align:right;color:#93c5fd;font-weight:600;">${escapeHtml(statusText)}</td></tr>
-      <tr><td style="padding:5px 0;color:#a1a1aa;">Metode Bayar</td><td style="padding:5px 0;text-align:right;font-family:monospace;color:#f4f3ef;">${escapeHtml(String(order.paymentMethod || '').toUpperCase())} (${escapeHtml(order.paymentChannel || '-')})</td></tr>
-      <tr><td style="padding:5px 0;color:#a1a1aa;">Kurir (Asal: Lamongan)</td><td style="padding:5px 0;text-align:right;color:#f4f3ef;">${escapeHtml(order.courierName || '-')}</td></tr>
-    </table>
-
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;margin-bottom:16px;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">RINCIAN ARTIKEL</div>
-      <table style="width:100%;border-collapse:collapse;">${itemsRowsHtml}</table>
-      <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;color:#d4d4d8;">
-        <tr><td style="padding:4px 0;color:#a1a1aa;">Subtotal</td><td style="padding:4px 0;text-align:right;font-family:monospace;">${formatIDR(order.subtotal)}</td></tr>
-        <tr><td style="padding:4px 0;color:#a1a1aa;">Ongkos Kirim</td><td style="padding:4px 0;text-align:right;font-family:monospace;">${Number(order.shippingCost) === 0 ? 'GRATIS' : formatIDR(order.shippingCost)}</td></tr>
-        ${Number(order.discount) > 0 ? `<tr><td style="padding:4px 0;color:#a1a1aa;">Diskon Promo (${escapeHtml(order.promoCode || '')})</td><td style="padding:4px 0;text-align:right;font-family:monospace;color:#86efac;">-${formatIDR(order.discount)}</td></tr>` : ''}
-        ${Number(order.uniqueCode) > 0 ? `<tr><td style="padding:4px 0;color:#a1a1aa;">Kode Unik Verifikasi</td><td style="padding:4px 0;text-align:right;font-family:monospace;">+${formatIDR(order.uniqueCode)}</td></tr>` : ''}
-        <tr><td style="padding:8px 0 2px;border-top:1px solid #27272a;color:#f4f3ef;font-weight:700;">TOTAL PEMBAYARAN</td><td style="padding:8px 0 2px;border-top:1px solid #27272a;text-align:right;font-family:monospace;font-size:16px;color:#fde047;font-weight:700;">${totalStr}</td></tr>
-      </table>
+    <!-- ORDERED ARTICLES WITH PHOTOS -->
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`<div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:4px;">ARTIKEL YANG DIPESAN</div>`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${itemsRowsHtml}</table>
     </div>
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;font-size:13px;color:#d4d4d8;line-height:1.5;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">ALAMAT PENGIRIMAN</div>
-      <strong style="color:#f4f3ef;">${escapeHtml(order.shippingName)}</strong> · ${escapeHtml(order.shippingPhone)}<br/>
-      ${escapeHtml(order.shippingAddress)}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingProvince)} ${escapeHtml(order.shippingPostal)}
+    <!-- INVOICE SUMMARY -->
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;color:#d4d4d8;">
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Nomor Invoice</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;"><strong>${escapeHtml(code)}</strong></td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Status</td><td align="right" style="padding:4px 0;color:#93c5fd;font-weight:700;">${escapeHtml(statusText)}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Metode Bayar</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${escapeHtml(String(order.paymentMethod || '').toUpperCase())} (${escapeHtml(order.paymentChannel || '-')})</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Subtotal</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${formatIDR(order.subtotal)}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Ongkir (${escapeHtml(order.courierName || '-')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${Number(order.shippingCost) === 0 ? 'GRATIS' : formatIDR(order.shippingCost)}</td></tr>
+          ${Number(order.discount) > 0 ? `<tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Diskon Promo (${escapeHtml(order.promoCode || '')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#86efac;white-space:nowrap;">-${formatIDR(order.discount)}</td></tr>` : ''}
+          ${Number(order.uniqueCode) > 0 ? `<tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kode Unik</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">+${formatIDR(order.uniqueCode)}</td></tr>` : ''}
+          <tr><td style="padding:12px 8px 2px 0;border-top:1px solid #2e2e34;color:#ffffff;font-weight:700;letter-spacing:0.5px;">TOTAL PEMBAYARAN</td><td align="right" style="padding:12px 0 2px;border-top:1px solid #2e2e34;font-family:monospace;font-size:18px;color:#ffffff;font-weight:700;white-space:nowrap;">${totalStr}</td></tr>
+        </table>
+      `)}
+    </div>
+
+    <!-- SHIPPING ADDRESS -->
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;">
+      ${darkText(`
+        <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:6px;">ALAMAT PENGIRIMAN (ASAL: LAMONGAN)</div>
+        <div style="font-size:13px;line-height:1.55;color:#e4e4e7;">
+          <strong style="color:#ffffff;">${escapeHtml(order.shippingName)}</strong> · ${escapeHtml(order.shippingPhone)}<br/>
+          ${escapeHtml(order.shippingAddress)}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingProvince)} ${escapeHtml(order.shippingPostal)}
+        </div>
+      `)}
     </div>`;
 
   const ctaUrl =
@@ -319,13 +562,16 @@ function buildBuyerOrderInvoiceEmail(order, orderId, isUpdate = false) {
   const ctaLabel =
     order.status === 'pending_payment' && order.paymentMethod !== 'cod'
       ? 'Bayar & Upload Bukti Transfer →'
-      : 'Lacak Pesanan di kultdept.store →';
+      : 'Lacak Pesanan Saya →';
 
   const htmlBody = wrapEmailLayout(badge, heading, bodyHtml, {
     ctaUrl,
     ctaLabel,
-    footerText:
-      'KULTDEPT® — Est. 2026 · Archive Division (Lamongan, Jawa Timur). Balas email ini jika membutuhkan bantuan.',
+    docCode: code,
+    docDate: formatInvoiceDate(order.createdAt),
+    docStatus: statusText,
+    docPay: `${String(order.paymentMethod || '').toUpperCase()} (${order.paymentChannel || '-'})`,
+    footerText: 'Simpan email ini sebagai bukti invoice resmi KULTDEPT®. Balas email ini jika membutuhkan bantuan.',
   });
 
   const textBody = [
@@ -349,6 +595,38 @@ function buildBuyerOrderInvoiceEmail(order, orderId, isUpdate = false) {
   return { subject, htmlBody, textBody };
 }
 
+function buildPreorderProductShowcase(po, planText) {
+  const qty = Number(po.qty) || 1;
+  const imgUrl = getEmailProductImageUrl(po.productId, po.productImage);
+  return `
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`<div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:10px;">ARTIKEL PRE-ORDER YANG DIPESAN</div>`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="96" valign="top" style="padding:0 14px 0 0;">
+            <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(po.productName)}" width="88" height="114" style="display:block;width:88px;height:114px;object-fit:cover;border:1px solid #2e2e34;background-color:#050507;" />
+          </td>
+          <td valign="top" style="padding:0;">
+            ${darkText(`
+              <div style="display:inline-block;font-family:monospace;font-size:10px;letter-spacing:1.2px;color:#ef4444;text-transform:uppercase;margin-bottom:6px;">
+                PRE-ORDER · ${escapeHtml(planText)}
+              </div>
+              <div style="font-size:15px;line-height:1.3;color:#ffffff;font-weight:700;text-transform:uppercase;margin-bottom:6px;">
+                ${escapeHtml(po.productName)}
+              </div>
+              <div style="font-family:monospace;font-size:11.5px;line-height:1.6;color:#d4d4d8;">
+                Warna: <strong style="color:#ffffff;">${escapeHtml(po.color)}</strong><br/>
+                Model: <strong style="color:#ffffff;">${escapeHtml(po.fitModel)}</strong> · Size: <strong style="color:#ffffff;">${escapeHtml(po.size)}</strong><br/>
+                Qty: <strong style="color:#ffffff;">${qty} pcs</strong>${po.sku ? ` · SKU: ${escapeHtml(po.sku)}` : ''}
+              </div>
+              ${po.preOrderEta ? `<div style="font-family:monospace;font-size:10.5px;color:#9ca3af;margin-top:6px;">Estimasi: ${escapeHtml(po.preOrderEta)}</div>` : ''}
+            `)}
+          </td>
+        </tr>
+      </table>
+    </div>`;
+}
+
 function buildPreorderEmail(po, isProof = false) {
   const code = po.preorderCode || '-';
   const qty = Number(po.qty) || 1;
@@ -365,33 +643,45 @@ function buildPreorderEmail(po, isProof = false) {
     : `[KULTDEPT® PRE-ORDER BARU] ${code} — ${po.productName || 'Artikel'} (${qty} pcs · ${planText})`;
 
   const proofHtml = isProof
-    ? `<div style="background:#172554;border:1px solid #3b82f6;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#dbeafe;">
-         <strong>BUKTI PEMBAYARAN PRE-ORDER SUDAH DIUPLOAD</strong><br/>
-         Metode: ${escapeHtml(String(po.paymentMethod || '').toUpperCase())} (${escapeHtml(po.paymentChannel || '-')})<br/>
-         Pengirim: ${escapeHtml(po.paymentSenderName || '-')}${po.paymentNote ? `<br/>Catatan: ${escapeHtml(po.paymentNote)}` : ''}<br/>
-         Silakan buka Panel Admin → Tab 06 · Pre-Order untuk memverifikasi pembayaran.
+    ? `<div style="background-color:#111827;background-image:linear-gradient(#111827,#111827);border:1px solid #3b82f6;padding:12px 14px;margin-bottom:14px;">
+         ${darkText(`
+           <div style="font-family:monospace;font-size:11px;letter-spacing:1.2px;color:#93c5fd;font-weight:700;margin-bottom:4px;">BUKTI PEMBAYARAN PRE-ORDER SUDAH DIUPLOAD</div>
+           <div style="font-size:13px;line-height:1.5;color:#ffffff;">
+             Metode: <strong>${escapeHtml(String(po.paymentMethod || '').toUpperCase())} (${escapeHtml(po.paymentChannel || '-')})</strong><br/>
+             Pengirim: <strong>${escapeHtml(po.paymentSenderName || '-')}</strong>${po.paymentNote ? `<br/>Catatan: ${escapeHtml(po.paymentNote)}` : ''}<br/>
+             Buka Panel Admin → Tab 06 · Pre-Order untuk memverifikasi pembayaran.
+           </div>
+         `)}
        </div>`
     : '';
 
   const bodyHtml = `
     ${proofHtml}
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;margin-bottom:16px;font-size:13px;color:#d4d4d8;line-height:1.6;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">DETAIL FORMULIR PRE-ORDER</div>
-      <strong style="font-size:15px;color:#f4f3ef;text-transform:uppercase;">${escapeHtml(po.productName)}</strong><br/>
-      Kode PO: <strong style="font-family:monospace;color:#f4f3ef;">${escapeHtml(code)}</strong> · SKU: ${escapeHtml(po.sku || '-')}<br/>
-      Warna: <strong style="color:#f4f3ef;">${escapeHtml(po.color)}</strong> · Model Baju: <strong style="color:#f4f3ef;">${escapeHtml(po.fitModel)}</strong> · Size: <strong style="color:#f4f3ef;">${escapeHtml(po.size)}</strong> · Qty: <strong style="color:#f4f3ef;">${qty} pcs</strong><br/>
-      Kurir: <strong style="color:#f4f3ef;">${escapeHtml(po.courierName || '-')}</strong> · Ongkir: <strong style="font-family:monospace;color:#f4f3ef;">${shipStr}</strong><br/>
-      Skema Bayar: <strong style="color:#93c5fd;">${escapeHtml(planText)}</strong> · Grand Total: <strong style="font-family:monospace;color:#f4f3ef;">${grandTotal > 0 ? formatIDR(grandTotal) : 'Coming Soon'}</strong><br/>
-      Tagihan Aktif: <strong style="font-family:monospace;color:#fde047;">${estStr}</strong>${isDp && rem > 0 ? ` · Sisa Pelunasan: <strong style="font-family:monospace;color:#f4f3ef;">${formatIDR(rem)}</strong>` : ''}
-      ${po.preOrderEta ? `<br/>Estimasi PO: ${escapeHtml(po.preOrderEta)}` : ''}
+    ${buildPreorderProductShowcase(po, planText)}
+
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;color:#d4d4d8;">
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kode Pre-Order</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;"><strong>${escapeHtml(code)}</strong></td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kurir (${escapeHtml(po.courierName || '-')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${shipStr}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Skema Bayar</td><td align="right" style="padding:4px 0;color:#93c5fd;font-weight:700;white-space:nowrap;">${escapeHtml(planText)}</td></tr>
+          ${grandTotal > 0 ? `<tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Grand Total</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${formatIDR(grandTotal)}</td></tr>` : ''}
+          <tr><td style="padding:10px 8px 2px 0;border-top:1px solid #2e2e34;color:#ffffff;font-weight:700;">TAGIHAN AKTIF</td><td align="right" style="padding:10px 0 2px;border-top:1px solid #2e2e34;font-family:monospace;font-size:17px;color:#ffffff;font-weight:700;white-space:nowrap;">${estStr}</td></tr>
+          ${isDp && rem > 0 ? `<tr><td style="padding:4px 8px 0 0;color:#9ca3af;">Sisa Pelunasan</td><td align="right" style="padding:4px 0 0;font-family:monospace;color:#d4d4d8;white-space:nowrap;">${formatIDR(rem)}</td></tr>` : ''}
+        </table>
+      `)}
     </div>
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;font-size:13px;color:#d4d4d8;line-height:1.5;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">DATA PEMESAN &amp; ALAMAT</div>
-      <strong style="color:#f4f3ef;">${escapeHtml(po.customerName)}</strong><br/>
-      WA/HP: ${waNum ? `<a href="https://wa.me/${waNum}" style="color:#93c5fd;">${escapeHtml(po.customerPhone)}</a>` : escapeHtml(po.customerPhone)} · ${escapeHtml(po.customerEmail)}<br/>
-      ${escapeHtml(po.address)}, ${escapeHtml(po.city)}, ${escapeHtml(po.province)} ${escapeHtml(po.postalCode)}
-      ${po.note ? `<br/>Catatan Pembeli: <span style="color:#fde047;">${escapeHtml(po.note)}</span>` : ''}
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;">
+      ${darkText(`
+        <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:6px;">DATA PEMESAN &amp; ALAMAT</div>
+        <div style="font-size:13px;line-height:1.55;color:#e4e4e7;">
+          <strong style="color:#ffffff;">${escapeHtml(po.customerName)}</strong><br/>
+          WA/HP: ${waNum ? `<a href="https://wa.me/${waNum}" style="color:#93c5fd;text-decoration:underline;">${escapeHtml(po.customerPhone)}</a>` : escapeHtml(po.customerPhone)} · ${escapeHtml(po.customerEmail)}<br/>
+          ${escapeHtml(po.address)}, ${escapeHtml(po.city)}, ${escapeHtml(po.province)} ${escapeHtml(po.postalCode)}
+          ${po.note ? `<br/>Catatan Pembeli: ${escapeHtml(po.note)}` : ''}
+        </div>
+      `)}
     </div>`;
 
   const htmlBody = wrapEmailLayout(
@@ -456,62 +746,76 @@ function buildBuyerPreorderInvoiceEmail(po, poId, isUpdate = false) {
   }
 
   const resiHtml = hasResi
-    ? `<div style="background:#052e16;border:1px solid #22c55e;padding:14px;margin-bottom:16px;font-size:13px;color:#dcfce7;">
-         <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#86efac;margin-bottom:4px;">NOMOR RESI PENGIRIMAN (${escapeHtml(po.courierName || 'Kurir')})</div>
-         <strong style="font-family:monospace;font-size:18px;color:#ffffff;letter-spacing:1px;">${escapeHtml(po.trackingNumber)}</strong>
+    ? `<div style="background-color:#052e16;background-image:linear-gradient(#052e16,#052e16);border:1px solid #22c55e;padding:14px 16px;margin-bottom:14px;">
+         ${darkText(`
+           <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#86efac;margin-bottom:4px;">NOMOR RESI PENGIRIMAN (${escapeHtml(po.courierName || 'Kurir')})</div>
+           <div style="font-family:monospace;font-size:18px;font-weight:700;color:#ffffff;letter-spacing:1px;">${escapeHtml(po.trackingNumber)}</div>
+         `)}
        </div>`
     : '';
 
   const noteHtml = po.adminNote
-    ? `<div style="background:#172554;border-left:3px solid #3b82f6;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#dbeafe;">
-         <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#93c5fd;margin-bottom:4px;">PESAN DARI ADMIN KULTDEPT®</div>
-         ${escapeHtml(po.adminNote)}
+    ? `<div style="background-color:#111827;background-image:linear-gradient(#111827,#111827);border-left:3px solid #3b82f6;padding:12px 14px;margin-bottom:14px;">
+         ${darkText(`
+           <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#93c5fd;margin-bottom:4px;">PESAN DARI ADMIN KULTDEPT®</div>
+           <div style="font-size:13px;line-height:1.5;color:#ffffff;">${escapeHtml(po.adminNote)}</div>
+         `)}
        </div>`
     : '';
 
   const bodyHtml = `
-    <p style="font-size:14px;color:#d4d4d8;line-height:1.6;margin:0 0 16px;">
-      Halo <strong style="color:#f4f3ef;">${escapeHtml(po.customerName || 'Customer')}</strong>,<br/>
-      Berikut adalah invoice &amp; status terbaru untuk Pre-Order Anda di <strong>KULTDEPT®</strong>:
-    </p>
+    ${darkText(`
+      <p style="font-size:13.5px;color:#d4d4d8;line-height:1.6;margin:0 0 16px;">
+        Halo <strong style="color:#ffffff;">${escapeHtml(po.customerName || 'Customer')}</strong>,<br/>
+        Berikut adalah invoice &amp; status terbaru untuk Pre-Order Anda di <strong style="color:#ffffff;">KULTDEPT®</strong>:
+      </p>
+    `)}
 
     ${resiHtml}
     ${noteHtml}
+    ${buildPreorderProductShowcase(po, planText)}
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;margin-bottom:16px;font-size:13px;color:#d4d4d8;line-height:1.6;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">DETAIL PRE-ORDER</div>
-      <strong style="font-size:15px;color:#f4f3ef;text-transform:uppercase;">${escapeHtml(po.productName)}</strong><br/>
-      Kode PO: <strong style="font-family:monospace;color:#f4f3ef;">${escapeHtml(code)}</strong> · Status: <strong style="color:#93c5fd;">${escapeHtml(statusText)}</strong><br/>
-      Warna: <strong style="color:#f4f3ef;">${escapeHtml(po.color)}</strong> · Model: <strong style="color:#f4f3ef;">${escapeHtml(po.fitModel)}</strong> · Size: <strong style="color:#f4f3ef;">${escapeHtml(po.size)}</strong> · Qty: <strong style="color:#f4f3ef;">${qty} pcs</strong>
-      ${po.preOrderEta ? `<br/>Estimasi PO: ${escapeHtml(po.preOrderEta)}` : ''}
-
-      <table style="width:100%;border-collapse:collapse;margin-top:12px;border-top:1px solid #27272a;font-size:13px;color:#d4d4d8;">
-        <tr><td style="padding:6px 0 3px;color:#a1a1aa;">Subtotal Artikel</td><td style="padding:6px 0 3px;text-align:right;font-family:monospace;">${Number(po.estimatedTotal) > 0 ? formatIDR(po.estimatedTotal) : 'Coming Soon'}</td></tr>
-        <tr><td style="padding:3px 0;color:#a1a1aa;">Ongkir (${escapeHtml(po.courierName || '-')})</td><td style="padding:3px 0;text-align:right;font-family:monospace;">${shipStr}</td></tr>
-        <tr><td style="padding:3px 0;color:#a1a1aa;">Skema Pembayaran</td><td style="padding:3px 0;text-align:right;color:#93c5fd;font-weight:600;">${escapeHtml(planText)}</td></tr>
-        ${grandTotal > 0 ? `<tr><td style="padding:3px 0;color:#a1a1aa;">Total Keseluruhan</td><td style="padding:3px 0;text-align:right;font-family:monospace;">${formatIDR(grandTotal)}</td></tr>` : ''}
-        <tr><td style="padding:8px 0 2px;border-top:1px solid #27272a;color:#f4f3ef;font-weight:700;">TAGIHAN AKTIF SAAT INI</td><td style="padding:8px 0 2px;border-top:1px solid #27272a;text-align:right;font-family:monospace;font-size:16px;color:#fde047;font-weight:700;">${billStr}</td></tr>
-        ${isDp && rem > 0 ? `<tr><td style="padding:3px 0;color:#a1a1aa;">Sisa Pelunasan (saat siap kirim)</td><td style="padding:3px 0;text-align:right;font-family:monospace;">${formatIDR(rem)}</td></tr>` : ''}
-      </table>
+    <!-- PRICE BREAKDOWN -->
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;margin-bottom:14px;">
+      ${darkText(`
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;color:#d4d4d8;">
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Kode Pre-Order</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;"><strong>${escapeHtml(code)}</strong></td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Status</td><td align="right" style="padding:4px 0;color:#93c5fd;font-weight:700;">${escapeHtml(statusText)}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Subtotal Artikel</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${Number(po.estimatedTotal) > 0 ? formatIDR(po.estimatedTotal) : 'Coming Soon'}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Ongkir (${escapeHtml(po.courierName || '-')})</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${shipStr}</td></tr>
+          <tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Skema Pembayaran</td><td align="right" style="padding:4px 0;color:#93c5fd;font-weight:700;white-space:nowrap;">${escapeHtml(planText)}</td></tr>
+          ${grandTotal > 0 ? `<tr><td style="padding:4px 8px 4px 0;color:#9ca3af;">Total Keseluruhan</td><td align="right" style="padding:4px 0;font-family:monospace;color:#ffffff;white-space:nowrap;">${formatIDR(grandTotal)}</td></tr>` : ''}
+          <tr><td style="padding:12px 8px 2px 0;border-top:1px solid #2e2e34;color:#ffffff;font-weight:700;letter-spacing:0.5px;">TAGIHAN AKTIF SAAT INI</td><td align="right" style="padding:12px 0 2px;border-top:1px solid #2e2e34;font-family:monospace;font-size:18px;color:#ffffff;font-weight:700;white-space:nowrap;">${billStr}</td></tr>
+          ${isDp && rem > 0 ? `<tr><td style="padding:6px 8px 0 0;color:#9ca3af;">Sisa Pelunasan (saat siap kirim)</td><td align="right" style="padding:6px 0 0;font-family:monospace;color:#d4d4d8;white-space:nowrap;">${formatIDR(rem)}</td></tr>` : ''}
+        </table>
+      `)}
     </div>
 
-    <div style="background:#09090b;border:1px solid #27272a;padding:14px;font-size:13px;color:#d4d4d8;line-height:1.5;">
-      <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">ALAMAT PENGIRIMAN</div>
-      <strong style="color:#f4f3ef;">${escapeHtml(po.customerName)}</strong> · ${escapeHtml(po.customerPhone)}<br/>
-      ${escapeHtml(po.address)}, ${escapeHtml(po.city)}, ${escapeHtml(po.province)} ${escapeHtml(po.postalCode)}
+    <!-- SHIPPING ADDRESS -->
+    <div style="background-color:#111115;background-image:linear-gradient(#111115,#111115);border:1px solid #26262a;padding:14px 16px;">
+      ${darkText(`
+        <div style="font-family:monospace;font-size:10px;letter-spacing:1.6px;color:#9ca3af;margin-bottom:6px;">ALAMAT PENGIRIMAN (ASAL: LAMONGAN)</div>
+        <div style="font-size:13px;line-height:1.55;color:#e4e4e7;">
+          <strong style="color:#ffffff;">${escapeHtml(po.customerName)}</strong> · ${escapeHtml(po.customerPhone)}<br/>
+          ${escapeHtml(po.address)}, ${escapeHtml(po.city)}, ${escapeHtml(po.province)} ${escapeHtml(po.postalCode)}
+        </div>
+      `)}
     </div>`;
 
   const ctaUrl = `https://kultdept.store/orders?po=${encodeURIComponent(poId)}`;
   const ctaLabel =
     po.status === 'pending' || po.status === 'confirmed'
       ? 'Bayar & Upload Bukti PO Sekarang →'
-      : 'Lacak Status Pre-Order Anda →';
+      : 'Lacak Status Pre-Order Saya →';
 
   const htmlBody = wrapEmailLayout(badge, heading, bodyHtml, {
     ctaUrl,
     ctaLabel,
-    footerText:
-      'KULTDEPT® — Est. 2026 · Archive Division (Lamongan, Jawa Timur). Balas email ini jika membutuhkan bantuan.',
+    docCode: code,
+    docDate: formatInvoiceDate(po.createdAt),
+    docStatus: statusText,
+    docPay: planText,
+    footerText: 'Simpan email ini sebagai bukti invoice resmi KULTDEPT®. Balas email ini jika membutuhkan bantuan.',
   });
 
   const textBody = [
@@ -667,13 +971,11 @@ async function handleNotify(request, env) {
       htmlBody: wrapEmailLayout(
         'Test Notification',
         'Sistem Email KULTDEPT® Aktif!',
-        `<p style="font-size:14px;color:#d4d4d8;line-height:1.6;">
-          Halo Admin KULTDEPT®,<br/><br/>
-          Tes email ini dikirim oleh <strong>${escapeHtml(adminUser.email)}</strong> melalui <strong>${escapeHtml(activeFrom)}</strong>.<br/><br/>
-          Fitur aktif:<br/>
-          • Notifikasi Order baru, Bukti Transfer, Pre-Order &amp; Bukti Bayar PO ke 2 admin<br/>
-          • <strong>Invoice Email Otomatis ke Pembeli</strong> saat checkout / submit PO, verifikasi bayar, tagih pelunasan DP, dan input resi.
-        </p>`
+        darkText(`<p style="font-size:13.5px;color:#d4d4d8;line-height:1.65;margin:0;">
+          Halo Admin <strong style="color:#ffffff;">KULTDEPT®</strong>,<br/><br/>
+          Tes email ini dikirim oleh <strong style="color:#ffffff;">${escapeHtml(adminUser.email)}</strong> melalui <strong style="color:#ffffff;">${escapeHtml(activeFrom)}</strong>.<br/><br/>
+          Desain invoice resmi serba hitam dengan logo KULTDEPT® dan foto artikel pesanan sudah aktif untuk seluruh transaksi di <strong style="color:#ffffff;">kultdept.store</strong>.
+        </p>`)
       ),
       textBody: `Tes email KULTDEPT® berhasil via ${activeFrom}! Dikirim oleh ${adminUser.email}.`,
     };
@@ -815,6 +1117,10 @@ export default {
         return handleNotify(request, env);
       }
       return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405);
+    }
+    if (url.pathname.startsWith('/api/product-image/') && request.method === 'GET') {
+      const productId = decodeURIComponent(url.pathname.slice('/api/product-image/'.length));
+      return handleProductImage(productId);
     }
     return env.ASSETS.fetch(request);
   },
