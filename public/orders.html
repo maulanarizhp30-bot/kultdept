@@ -29,27 +29,42 @@
       </nav>
       <div class="header-actions">
         <a href="/shop" class="btn btn-secondary btn-sm">Shop Drop 01</a>
+        <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
       </div>
     </div>
   </header>
 
+  <nav id="mobile-nav" class="mobile-nav">
+    <a href="/" class="nav-link">Brand</a>
+    <a href="/shop" class="nav-link">Shop — Drop 01</a>
+    <a href="/preorder" class="nav-link">Pre-Order</a>
+    <a href="/lookbook" class="nav-link">Lookbook</a>
+    <a href="/orders" class="nav-link is-active">Lacak Pesanan</a>
+    <a href="/account" class="nav-link">Akun &amp; Alamat</a>
+  </nav>
+
   <main class="section" style="padding-top: 48px;">
     <div class="container" style="max-width: 980px;">
-      <span class="eyebrow"><span class="eyebrow-dot"></span> Order Tracking</span>
-      <div class="section-head-row" style="margin-bottom: 28px;">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Order &amp; Pre-Order Tracking</span>
+      <div class="section-head-row" style="margin-bottom: 20px;">
         <div>
-          <h1 class="section-title" style="margin-bottom: 8px;">PESANAN SAYA &amp; RESI.</h1>
-          <p class="section-lead">Masuk dengan akun Google yang Anda gunakan saat checkout untuk melihat status pesanan, bukti pembayaran, dan nomor resi pengiriman.</p>
+          <h1 class="section-title" style="margin-bottom: 8px;">PESANAN &amp; PRE-ORDER SAYA.</h1>
+          <p class="section-lead">Pantau status Order Reguler maupun Pre-Order, lakukan pembayaran setelah PO dikonfirmasi, unggah bukti transfer, dan lacak nomor resi pengiriman.</p>
         </div>
         <div id="orders-auth-controls"></div>
       </div>
 
+      <div id="orders-type-tabs" class="filter-pills" style="margin-bottom: 20px;"></div>
       <div id="orders-container"></div>
     </div>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/orders-app.js?v=20261227-5"></script>
+  <script type="module" src="/dist/orders-app.js?v=20261228-8"></script>
 </body>
 </html>

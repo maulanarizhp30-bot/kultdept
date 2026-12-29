@@ -205,20 +205,40 @@ function buildOrderEmail(order, isProof) {
   return { subject, htmlBody, textBody };
 }
 
-function buildPreorderEmail(po) {
+function buildPreorderEmail(po, isProof = false) {
   const code = po.preorderCode || '-';
   const qty = Number(po.qty) || 1;
-  const estStr = Number(po.estimatedTotal) > 0 ? formatIDR(po.estimatedTotal) : 'Harga Coming Soon';
+  const isDp = po.paymentPlan === 'dp';
+  const planText = po.paymentPlan ? (isDp ? 'DP 50%' : 'Lunas 100%') : 'Reguler';
+  const bill = typeof po.billAmount === 'number' ? po.billAmount : Number(po.estimatedTotal) || 0;
+  const estStr = bill > 0 ? formatIDR(bill) : 'Harga Coming Soon';
+  const shipStr = typeof po.shippingCost === 'number' ? (po.shippingCost === 0 ? 'GRATIS' : formatIDR(po.shippingCost)) : '-';
+  const grandTotal = typeof po.grandTotal === 'number' ? po.grandTotal : (Number(po.estimatedTotal) || 0) + (Number(po.shippingCost) || 0);
+  const rem = typeof po.remainingAmount === 'number' ? po.remainingAmount : 0;
   const waNum = cleanWaNumber(po.customerPhone);
-  const subject = `[KULTDEPT® PRE-ORDER BARU] ${code} — ${po.productName || 'Artikel'} (${qty} pcs)`;
+  const subject = isProof
+    ? `[KULTDEPT® BUKTI BAYAR PO] ${code} — ${estStr} (${planText})`
+    : `[KULTDEPT® PRE-ORDER BARU] ${code} — ${po.productName || 'Artikel'} (${qty} pcs · ${planText})`;
+
+  const proofHtml = isProof
+    ? `<div style="background:#172554;border:1px solid #3b82f6;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#dbeafe;">
+         <strong>BUKTI PEMBAYARAN PRE-ORDER SUDAH DIUPLOAD</strong><br/>
+         Metode: ${escapeHtml(String(po.paymentMethod || '').toUpperCase())} (${escapeHtml(po.paymentChannel || '-')})<br/>
+         Pengirim: ${escapeHtml(po.paymentSenderName || '-')}${po.paymentNote ? `<br/>Catatan: ${escapeHtml(po.paymentNote)}` : ''}<br/>
+         Silakan buka Panel Admin → Tab 06 · Pre-Order untuk memverifikasi pembayaran.
+       </div>`
+    : '';
 
   const bodyHtml = `
+    ${proofHtml}
     <div style="background:#09090b;border:1px solid #27272a;padding:14px;margin-bottom:16px;font-size:13px;color:#d4d4d8;line-height:1.6;">
       <div style="font-family:monospace;font-size:10px;letter-spacing:1.5px;color:#a1a1aa;margin-bottom:6px;">DETAIL FORMULIR PRE-ORDER</div>
       <strong style="font-size:15px;color:#f4f3ef;text-transform:uppercase;">${escapeHtml(po.productName)}</strong><br/>
       Kode PO: <strong style="font-family:monospace;color:#f4f3ef;">${escapeHtml(code)}</strong> · SKU: ${escapeHtml(po.sku || '-')}<br/>
       Warna: <strong style="color:#f4f3ef;">${escapeHtml(po.color)}</strong> · Model Baju: <strong style="color:#f4f3ef;">${escapeHtml(po.fitModel)}</strong> · Size: <strong style="color:#f4f3ef;">${escapeHtml(po.size)}</strong> · Qty: <strong style="color:#f4f3ef;">${qty} pcs</strong><br/>
-      Estimasi Total: <strong style="font-family:monospace;color:#fde047;">${estStr}</strong>
+      Kurir: <strong style="color:#f4f3ef;">${escapeHtml(po.courierName || '-')}</strong> · Ongkir: <strong style="font-family:monospace;color:#f4f3ef;">${shipStr}</strong><br/>
+      Skema Bayar: <strong style="color:#93c5fd;">${escapeHtml(planText)}</strong> · Grand Total: <strong style="font-family:monospace;color:#f4f3ef;">${grandTotal > 0 ? formatIDR(grandTotal) : 'Coming Soon'}</strong><br/>
+      Tagihan Aktif: <strong style="font-family:monospace;color:#fde047;">${estStr}</strong>${isDp && rem > 0 ? ` · Sisa Pelunasan: <strong style="font-family:monospace;color:#f4f3ef;">${formatIDR(rem)}</strong>` : ''}
       ${po.preOrderEta ? `<br/>Estimasi PO: ${escapeHtml(po.preOrderEta)}` : ''}
     </div>
 
@@ -230,13 +250,19 @@ function buildPreorderEmail(po) {
       ${po.note ? `<br/>Catatan Pembeli: <span style="color:#fde047;">${escapeHtml(po.note)}</span>` : ''}
     </div>`;
 
-  const htmlBody = wrapEmailLayout('Formulir Pre-Order Baru', `Pre-Order Masuk — ${code}`, bodyHtml);
+  const htmlBody = wrapEmailLayout(
+    isProof ? 'Bukti Bayar PO Masuk' : 'Formulir Pre-Order Baru',
+    isProof ? `Bukti Bayar PO — ${code}` : `Pre-Order Masuk — ${code}`,
+    bodyHtml
+  );
 
   const textBody = [
-    `FORMULIR PRE-ORDER BARU KULTDEPT: ${code}`,
+    isProof ? `BUKTI PEMBAYARAN PRE-ORDER: ${code}` : `FORMULIR PRE-ORDER BARU KULTDEPT: ${code}`,
     `Artikel: ${po.productName} (${po.sku || '-'})`,
     `Varian: Warna ${po.color} | Model ${po.fitModel} | Size ${po.size} | Qty ${qty} pcs`,
-    `Estimasi Total: ${estStr}`,
+    `Kurir: ${po.courierName || '-'} (Ongkir ${shipStr}) | Skema: ${planText}`,
+    `Tagihan Aktif: ${estStr}${isDp && rem > 0 ? ` | Sisa Pelunasan: ${formatIDR(rem)}` : ''}`,
+    isProof ? `Pembayaran: ${String(po.paymentMethod || '').toUpperCase()} (${po.paymentChannel || '-'}) | Pengirim: ${po.paymentSenderName || '-'}` : '',
     '',
     `Pemesan: ${po.customerName} (${po.customerPhone} / ${po.customerEmail})`,
     `Alamat: ${po.address}, ${po.city}, ${po.province} ${po.postalCode}`,
@@ -317,7 +343,7 @@ async function handleNotify(request, env) {
         `<p style="font-size:14px;color:#d4d4d8;line-height:1.6;">
           Halo Admin KULTDEPT®,<br/><br/>
           Tes notifikasi ini dikirim oleh <strong>${escapeHtml(adminUser.email)}</strong>.
-          Setiap kali ada <strong>Order baru</strong>, <strong>Upload Bukti Transfer</strong>, atau <strong>Formulir Pre-Order baru</strong> di <strong>kultdept.store</strong>, email otomatis akan langsung masuk ke kedua admin:<br/>
+          Setiap kali ada <strong>Order baru</strong>, <strong>Upload Bukti Transfer</strong>, atau <strong>Formulir/Bukti Bayar Pre-Order</strong> di <strong>kultdept.store</strong>, email otomatis akan langsung masuk ke kedua admin:<br/>
           • maulanarizhp01@gmail.com<br/>
           • arilarrizqi1@gmail.com
         </p>`
@@ -342,12 +368,18 @@ async function handleNotify(request, env) {
     if (!order) {
       return jsonResponse({ ok: false, error: 'Order not found or forbidden' }, 403);
     }
+    if (type === 'order' && order.status !== 'pending_payment') {
+      return jsonResponse({ ok: false, error: 'Order already processed' }, 409);
+    }
+    if (type === 'payment_proof' && (order.status !== 'awaiting_verification' || !order.paymentProof)) {
+      return jsonResponse({ ok: false, error: 'Payment proof not submitted yet' }, 409);
+    }
     const emailPayload = buildOrderEmail(order, type === 'payment_proof');
     const res = await sendViaAppsScript(env, emailPayload);
     return jsonResponse({ ok: res.sent, configured: res.configured, error: res.reason || null });
   }
 
-  if (type === 'preorder') {
+  if (type === 'preorder' || type === 'preorder_proof') {
     if (!/^po-[0-9]{6}-[0-9]{4}-[a-z0-9]{1,32}$/.test(docId)) {
       return jsonResponse({ ok: false, error: 'Invalid preorder ID' }, 400);
     }
@@ -355,7 +387,13 @@ async function handleNotify(request, env) {
     if (!po) {
       return jsonResponse({ ok: false, error: 'Preorder not found or forbidden' }, 403);
     }
-    const emailPayload = buildPreorderEmail(po);
+    if (type === 'preorder' && po.status !== 'pending') {
+      return jsonResponse({ ok: false, error: 'Preorder already processed' }, 409);
+    }
+    if (type === 'preorder_proof' && (po.status !== 'awaiting_verification' || !po.paymentProof)) {
+      return jsonResponse({ ok: false, error: 'Preorder payment proof not submitted yet' }, 409);
+    }
+    const emailPayload = buildPreorderEmail(po, type === 'preorder_proof');
     const res = await sendViaAppsScript(env, emailPayload);
     return jsonResponse({ ok: res.sent, configured: res.configured, error: res.reason || null });
   }

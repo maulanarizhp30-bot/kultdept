@@ -121,13 +121,23 @@
               <textarea id="po-address" class="textarea" rows="3" maxlength="500" placeholder="Nama jalan, nomor rumah, RT/RW, patokan"></textarea>
             </div>
             <div class="field">
+              <label>Kurir Pengiriman (Ongkir Otomatis Sesuai Provinsi) *</label>
+              <div id="po-courier-list" style="display: grid; gap: 8px;"></div>
+            </div>
+
+            <div class="field">
+              <label>Skema Pembayaran Pre-Order *</label>
+              <div id="po-plan-list" class="field-row-2" style="gap: 10px;"></div>
+            </div>
+
+            <div class="field">
               <label for="po-note">Catatan Pre-Order (Opsional)</label>
               <input id="po-note" class="input" maxlength="240" placeholder="cth: Titip info saat mulai produksi / permintaan khusus" />
             </div>
 
             <div id="po-summary-bar" class="panel-box" style="background: var(--bg-void); padding: 16px; margin-bottom: 16px;"></div>
 
-            <button id="po-submit-btn" class="btn btn-accent btn-full" type="button">Kirim Formulir Pre-Order →</button>
+            <button id="po-submit-btn" class="btn btn-accent btn-full" type="button">Kirim Pre-Order &amp; Lanjut Bayar →</button>
           </div>
         </div>
 
@@ -198,6 +208,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/preorder-app.js?v=20261228-7"></script>
+  <script type="module" src="/dist/preorder-app.js?v=20261228-8"></script>
 </body>
 </html>
