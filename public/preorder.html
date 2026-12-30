@@ -141,6 +141,33 @@
           </div>
         </div>
 
+        <!-- Size Chart Reference (Boxy & Regular Fit) -->
+        <div class="panel-box" style="margin-top: 28px;">
+          <div class="panel-box-title">
+            <h2>Panduan Ukuran (Boxy &amp; Regular Fit)</h2>
+            <div id="po-size-chart-tabs" class="filter-pills">
+              <button type="button" class="filter-pill is-active" data-po-sc="boxy">Boxy / Oversized</button>
+              <button type="button" class="filter-pill" data-po-sc="regular">Regular Fit</button>
+            </div>
+          </div>
+          <p id="po-size-chart-note" class="mono" style="font-size: 11.5px; color: var(--ink-secondary); margin: 0 0 14px;"></p>
+          <div style="overflow-x: auto;">
+            <table class="size-table">
+              <thead>
+                <tr>
+                  <th>Size</th>
+                  <th>Lebar Dada</th>
+                  <th>Panjang Badan</th>
+                  <th>Lebar Bahu</th>
+                  <th>Lengan</th>
+                  <th>Rekomendasi</th>
+                </tr>
+              </thead>
+              <tbody id="po-size-chart-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Customer's Own Pre-Order History -->
         <div class="panel-box" style="margin-top: 28px;">
           <div class="panel-box-title">
@@ -208,6 +235,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/dist/preorder-app.js?v=20261228-9"></script>
+  <script type="module" src="/dist/preorder-app.js?v=20261230-1"></script>
 </body>
 </html>
